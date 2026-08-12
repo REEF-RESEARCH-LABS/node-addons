@@ -1,0 +1,68 @@
+# Node One, as Home Assistant sees it.
+#
+# This file is the whole public surface of the product. It carries no source
+# code, and it never will. `image` below points the Supervisor at a prebuilt
+# container, so a customer's box pulls a finished thing rather than building
+# one, and our source stays in a private repository nobody can browse.
+#
+# Two consequences worth knowing:
+#
+#   - No customer Pi ever compiles anything. Today's build took 16 seconds on
+#     a good link and failed outright on a bad one. Customers get the pull.
+#   - `version` here is what the box compares against to decide an update is
+#     available. Bumping it is what makes "Update now" appear on every unit
+#     in the field. It is the release lever.
+name: Node One
+version: 0.21.0
+slug: reeftrak_appliance
+description: Setup, health and front panel for Node One
+url: https://github.com/REEF-RESEARCH-LABS/node-addons
+
+# Prebuilt. {arch} is substituted by the Supervisor.
+image: ghcr.io/reef-research-labs/node-one-{arch}
+
+arch:
+  - aarch64
+
+init: false
+startup: services
+boot: auto
+
+# The owner-facing panel inside Home Assistant. The box is Node One; the
+# service its data goes to is Reef Trak, and this panel shows the latter.
+# See BRAND-SURFACES.md, surfaces 15 and 16.
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:fishbowl-outline
+panel_title: Reef Trak
+panel_admin: false
+
+homeassistant_api: true
+hassio_api: true
+
+# "default" is read-mostly: it can query the Supervisor but not change network
+# configuration, so every join returned 403 Forbidden. The wizard appeared to
+# work only because NetworkManager fell back to the previous profile on its
+# own. "manager" is the lowest role that can write interface config.
+hassio_role: manager
+
+# Wi-Fi provisioning (setup AP) drives the host's NetworkManager directly.
+# The Supervisor network API cannot create an access point: it accepts
+# wifi.mode "ap" but NetworkManager then scans for the SSID as a client, and
+# ipv4.method "shared" is rejected outright.
+#   host_dbus:    reach NetworkManager on the host system bus
+#   host_network: act on the host's real interfaces, not a container namespace
+#   NET_ADMIN:    bring interfaces up/down and apply radio configuration
+host_dbus: true
+host_network: true
+privileged:
+  - NET_ADMIN
+
+# Provisioning shares one recovery log with the Home Assistant side failsafe,
+# and reads the same known-network list, so both live under /config.
+map:
+  - type: homeassistant_config
+    read_only: false
+
+options: {}
+schema: {}
